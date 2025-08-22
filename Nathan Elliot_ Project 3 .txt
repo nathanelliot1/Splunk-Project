@@ -1,0 +1,349 @@
+﻿Project 3 write up:
+
+
+Tasked with using Splunk to write reports for different queries.
+
+
+We built each search in this specifically way and the breakdown is below:
+
+
+REPORTS:
+Initial Report:
+
+
+* | stats count by signature, signature_id
+* | rename signature as "Signature", signature_id as "Signature ID"
+* | table Signature, "Signature ID"
+* | sort Signature
+
+
+This command aggregates the data. It groups events by signature and signature_id and counts how many times each pair appears. This is useful to spot how often a certain signature triggers. We renamed and sorted it to make the info more user-friendly.
+
+
+  
+
+
+
+Then we saved it as a report under a name easily identifiable. We chose to display it as a table as selected in “visualization type”.
+
+
+Next Report:
+
+
+* | stats count by severity
+* | eventstats sum(count) as total
+* | eval percentage=round((count/total)*100, 2)
+* | rename severity as "Severity Level", count as "Event Count", percentage as "Percentage (%)"
+* | table "Severity Level", "Event Count", "Percentage (%)" 
+* | sort - "Event Count"
+This command shows the counts by severity and also shows the percentage, again, this is all to make the information in the tables more digestible
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Third Report:
+
+
+* | eval status=if(EventCode=4624, "Success", "Failure")
+* | stats count by status
+* | eventstats sum(count) as total
+* | eval percentage=round((count/total)*100, 2)
+* | rename status as "Login Status", count as "Event Count", percentage as "Percentage (%)"
+* | table "Login Status", "Event Count", "Percentage (%)"
+* | sort - "Event Count"
+This is fairly self-explanitory but basically again it is to organize and make the info easy to read. This narrows it down to only the two triggers you need to see with the frequency.
+
+
+  
+
+
+
+
+
+
+
+
+
+Next Sector: Alerts
+
+
+The objective of creating these alerts is to establish baselines and set thresholds.
+
+
+Alert 1:
+
+
+| bin _time span=1h
+| stats count by _time
+| eventstats avg(count) as avg_count stdev(count) as std_dev
+| eval threshold=round(avg_count + (2 * std_dev), 0)
+| table _time, count, avg_count, std_dev, threshold
+
+
+These commands will determine a baseline and also create an alert for when the count of failed logins reaches twice the average for the hourly attempts.
+
+
+  
+
+
+
+
+
+Here is the settings for the alert itself:
+
+
+  
+  
+
+
+
+Alert 2:
+
+
+…EventCode=4624
+| bin _time span=1h
+| stats count by _time
+| eventstats avg(count) as avg_count stdev(count) as std_dev
+| eval threshold=round(avg_count + (2 * std_dev), 0)
+| table _time, count, avg_count, std_dev, threshold
+
+
+This is to narrow the results down to only successful logins. The command outline the breakdown of what were seeing where it shows an average, threshold, etc.
+  
+
+*Did the same alert as before just for the new threshold of successes.*
+Alert 3:
+
+
+Event Code:4726 
+
+
+This is the typical mapping for “A user account was deleted” in the Windows systems.
+  
+
+
+
+*can also repeat the same steps for the alert as the two steps before*
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+DASHBOARDS:
+
+
+Next we will be creating a dashboard that is a line chart to display a few different data sets.
+
+
+On this dashboard you’ll see a chart showing different signatures, frequency of those signatures and   the users associated with them.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+APACHE LOGS
+
+
+First Log:
+
+
+
+
+| stats count by method
+| sort -count
+
+
+
+
+This shows the different methods and they’re frequency
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Second Log:
+
+
+
+
+| stats count by ref_domain
+| sort -count
+| head 10
+
+
+
+
+This will show the top 10 domain referrers to this site!
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+Third Log:
+
+
+| stats count by status
+| sort -count
+
+
+This shows the count of each HTTP response code.
+  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Apache Alerts:
+
+
+First Alert:
+
+
+After some trouble shooting we came up with:
+
+
+| iplocation clientip
+| search Country!="United States"
+| bin _time span=1h
+| stats count by _time
+
+
+This is filtering all results that are not from the United States and showing counts of events.
+  
+
+
+
+
+
+
+
+
+
+
+
+The highest count I saw was 84 so I did 1.5 times the highest for the threshold and set an alert for anything higher than that.
+  
+
+
+
+
+
+Second Alert:
+
+
+method=POST
+| bin _time span=1h
+| stats count by _time
+
+
+This shows the POST count within an hour span.
+  
+
+Then we create an alert for anything above the threshold of 5.
+DASHBOARDS:
